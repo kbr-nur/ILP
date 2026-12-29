@@ -3,6 +3,7 @@ import urllib.error
 import urllib.request
 
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, NullFormatter
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -13,6 +14,12 @@ st.set_page_config(
     page_icon="🛰️",
     layout="wide",
 )
+
+# Matplotlib'in '$' tabanlı mathtext ayrıştırıcı hatasını engelle
+if "text.parse_math" in plt.rcParams:
+    plt.rcParams["text.parse_math"] = False
+if "axes.formatter.use_mathtext" in plt.rcParams:
+    plt.rcParams["axes.formatter.use_mathtext"] = False
 
 # Dünya'ya ait temel astrofiziksel sabitler
 MU_DUNYA = 398600.4418   # Yerçekimi parametresi (km^3/s^2)
@@ -175,6 +182,19 @@ def bulgulari_yazdir(df: pd.DataFrame) -> None:
     st.code("\n".join(satirlar), language="text")
 
 
+def _log_etiket_bicimle(x, pos) -> str:
+    """Logaritmik eksen etiketlerini '$' kullanmadan düz Unicode üst simgeyle üretir."""
+    if not np.isfinite(x) or x <= 0:
+        return ""
+    us = np.log10(x)
+    if np.isclose(us, round(us)):
+        ust_simge = str(int(round(us))).translate(
+            str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+        )
+        return f"10{ust_simge}"
+    return f"{x:g}"
+
+
 def grafikleri_ciz(df: pd.DataFrame) -> tuple:
     """3 tam etiketli mühendislik grafiğini oluşturur ve (fig1, fig2) olarak döndürür."""
     # --- ŞEKİL 1: Grafik 1 (Çubuk) ve Grafik 2 (Çizgi) ---
@@ -250,6 +270,8 @@ def grafikleri_ciz(df: pd.DataFrame) -> tuple:
         ax.grid(True, linestyle="--", alpha=0.5)
 
     ax1.set_xscale("log")
+    ax1.xaxis.set_major_formatter(FuncFormatter(_log_etiket_bicimle))
+    ax1.xaxis.set_minor_formatter(NullFormatter())
     ax1.axvline(2000, color="#1f77b4", linestyle="--", linewidth=1.2, label="LEO Üst Sınırı (2.000 km)")
     ax1.axvline(35786, color="#2ca02c", linestyle=":", linewidth=1.5, label="GEO (~35.786 km)")
     ax1.set_title("Grafik 3a: Tüm Katalog (Logaritmik Ölçek)", fontsize=12, fontweight="bold")
@@ -388,7 +410,7 @@ with sekme_tablo:
         c3.metric("Yörünge Eğimi", f"{tek['Egim_Derece']}°")
         c4.metric("Yörünge Sınıfı", tek["Yorunge_Sinifi"])
 
-    st.dataframe(filtreli_df.reset_index(drop=True), hide_index=True, use_container_width=True)
+    st.dataframe(filtreli_df.reset_index(drop=True), hide_index=True, width="stretch")
 
     csv_veri = filtreli_df.to_csv(index=False).encode("utf-8-sig")
     st.download_button(
